@@ -1,0 +1,15 @@
+Abhinav Creations Font Credits
+==============================
+All fonts are free, self-hosted variable WOFF2 files (normal/upright style only, no italics).
+
+1. Overused Grotesk (variable, weight 300-900)
+   File:     assets/fonts/OverusedGrotesk-VF.woff2 (Version 0.600)
+   Designer: Bao Nguyen (RandomMaerks), distributed via UNCUT.wtf
+   Source:   https://github.com/RandomMaerks/Overused-Grotesk
+   License:  SIL Open Font License 1.1
+
+2. Anek Devanagari (variable, subsetted to Devanagari Unicode ranges)
+   File:     assets/fonts/anek-devanagari.woff2 (Version 1.003)
+   Creator:  Ek Type
+   Source:   https://github.com/EkType/Anek
+   License:  SIL Open Font License 1.1
