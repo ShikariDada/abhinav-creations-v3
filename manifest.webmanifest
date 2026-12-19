@@ -1,0 +1,16 @@
+{
+  "name": "Abhinav Creations",
+  "short_name": "Abhinav",
+  "description": "Stage design, sculptures, murals, installations and temple architecture, built on site by our own crews.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#F9F8F6",
+  "theme_color": "#F9F8F6",
+  "icons": [
+    {
+      "src": "assets/img/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

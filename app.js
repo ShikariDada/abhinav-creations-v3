@@ -157,7 +157,7 @@
     const moved = rdx; rx = null; rdx = 0;
     slides[cur].style.transition = ''; slides[cur].style.transform = '';
     reel.classList.remove('is-paused');
-    if (Math.abs(moved) > 42) setSlide(cur + (moved < 0 ? 1 : -1), moved < 0 ? 1 : -1);
+    if (Math.abs(moved) > 42) { reelDragged = true; setSlide(cur + (moved < 0 ? 1 : -1), moved < 0 ? 1 : -1); }
     else schedule();
   });
   // Warm only the next hero slide well after initial paint so cold mobile stays fast
@@ -187,7 +187,7 @@
     ['work-cultural', 'architecture', 'Mahelav Mandir Rajat Jayanti gateway', 1344, 528, 680, 'span-3 is-pano'],
     ['work-theme', 'installation', 'Theme sculptures', 1344, 467, 680, 'span-6 is-finale'],
   ];
-  const grid = $('#grid');
+  const grid = $('#grid'), workIndex = $('#work-index'), previewEl = $('#work-preview'), previewImg = $('#work-preview-img');
   grid.innerHTML = works.map(([src, cat, title, w, h, smW, cls], i) => {
     const aSet = smW ? `assets/img/${src}-sm.avif ${smW}w, assets/img/${src}.avif ${w}w` : `assets/img/${src}.avif`;
     const wSet = smW ? `assets/img/${src}-sm.webp ${smW}w, assets/img/${src}.webp ${w}w` : `assets/img/${src}.webp`;
@@ -202,8 +202,27 @@
       <figcaption><span>${title}</span><small>${CAT[cat]}</small></figcaption>
     </figure>`;
   }).join('');
+  if (workIndex) {
+    workIndex.innerHTML = works.map(([src, cat, title, , , smW, cls], i) => {
+      const thumb = smW ? `assets/img/${src}-sm.webp` : `assets/img/${src}.webp`;
+      const prev = smW ? `assets/img/${src}-sm.avif` : `assets/img/${src}.avif`;
+      const face = cls.includes('is-face') ? ' is-face' : '';
+      return `
+      <div class="idx-row focus-item" data-cat="${cat}">
+        <button class="idx-btn" type="button" data-i="${i}" data-prev="${prev}" data-prev-fb="${thumb}" data-face="${face ? 1 : 0}" aria-label="Open ${title}">
+          <span class="idx-n">${String(i + 1).padStart(2, '0')}</span>
+          <span class="idx-thumb${face}"><img src="${thumb}" alt="" loading="lazy" decoding="async"></span>
+          <span class="idx-title">${title}</span>
+          <span class="idx-cat">${CAT[cat]}</span>
+          <span class="idx-arr" aria-hidden="true">&#8594;</span>
+        </button>
+      </div>`;
+    }).join('');
+  }
   const tiles = $$('.tile', grid);
+  const idxRows = workIndex ? $$('.idx-row', workIndex) : [];
   bindImgLoad(grid);
+  if (workIndex) bindImgLoad(workIndex);
   const bar = $('.bar'), readRail = $('#read-rail'), dock = $('#dock'), hero = $('.hero'), contact = $('#contact');
   const navLinks = $$('.nav a');
   let contactVisible = false;
@@ -235,12 +254,14 @@
   $$('a', drawer).forEach((a) => a.addEventListener('click', () => setMenu(false)));
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !drawer.hidden) setMenu(false); });
   const filterBar = $('#filters'), fbtns = $$('button', filterBar);
+  const viewToggle = $('#view-toggle'), vbtns = viewToggle ? $$('button', viewToggle) : [];
+  let currentView = 'grid';
   const moveLine = (btn) => {
     if (!btn) return;
     filterBar.style.setProperty('--fx', btn.offsetLeft + 'px');
     filterBar.style.setProperty('--fw', String(Math.max(1, btn.offsetWidth)));
   };
-  let filterTimer = 0;
+  let filterTimer = 0, viewTimer = 0;
   function applyFilter(f) {
     let active = fbtns[0];
     fbtns.forEach((b) => {
@@ -258,15 +279,69 @@
       tiles.forEach((t) => {
         t.hidden = !(f === 'all' || t.dataset.cat === f);
       });
+      let n = 0;
+      idxRows.forEach((r) => {
+        const show = f === 'all' || r.dataset.cat === f;
+        r.hidden = !show;
+        if (show) {
+          n++;
+          const numEl = $('.idx-n', r);
+          if (numEl) numEl.textContent = String(n).padStart(2, '0');
+        }
+      });
     };
+    const host = currentView === 'index' && workIndex ? workIndex : grid;
     clearTimeout(filterTimer);
     if (isReduced()) { updateTiles(); return; }
-    grid.classList.add('switching');
-    filterTimer = setTimeout(() => { updateTiles(); grid.classList.remove('switching'); }, 140);
+    host.classList.add('switching');
+    filterTimer = setTimeout(() => { updateTiles(); host.classList.remove('switching'); }, 140);
   }
+  const setView = (v) => {
+    if (!workIndex || v === currentView) return;
+    currentView = v;
+    vbtns.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.v === v)));
+    viewToggle.style.setProperty('--vx', v === 'index' ? '100%' : '0%');
+    if (previewEl) previewEl.classList.remove('show');
+    clearTimeout(viewTimer);
+    const showEl = v === 'index' ? workIndex : grid;
+    const hideEl = v === 'index' ? grid : workIndex;
+    if (isReduced()) {
+      hideEl.hidden = true;
+      showEl.hidden = false;
+      return;
+    }
+    hideEl.classList.add('switching');
+    viewTimer = setTimeout(() => {
+      hideEl.hidden = true;
+      hideEl.classList.remove('switching');
+      showEl.classList.add('switching');
+      showEl.hidden = false;
+      requestAnimationFrame(() => requestAnimationFrame(() => showEl.classList.remove('switching')));
+    }, 130);
+  };
   fbtns.forEach((b) => b.addEventListener('click', () => applyFilter(b.dataset.f)));
+  vbtns.forEach((b) => b.addEventListener('click', () => setView(b.dataset.v)));
   $$('.svc[data-filter]').forEach((a) => a.addEventListener('click', () => applyFilter(a.dataset.filter)));
   requestAnimationFrame(() => moveLine($('button[aria-selected="true"]', filterBar)));
+  const finePointer = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  if (workIndex && previewEl && finePointer) {
+    workIndex.addEventListener('pointermove', (e) => {
+      const btn = e.target.closest('button[data-prev]');
+      if (!btn) { previewEl.classList.remove('show'); return; }
+      const src = btn.dataset.prev, fb = btn.dataset.prevFb;
+      if (previewImg.dataset.cur !== src) {
+        previewImg.dataset.cur = src;
+        previewImg.onerror = () => { previewImg.onerror = null; previewImg.src = fb; };
+        previewImg.src = src;
+      }
+      previewEl.classList.toggle('is-face', btn.dataset.face === '1');
+      const px = Math.min(innerWidth - 320, Math.max(Math.round(innerWidth * 0.56), e.clientX + 28));
+      const py = Math.min(innerHeight - 208, Math.max(76, e.clientY - 92));
+      previewEl.style.transform = `translate3d(${px.toFixed(0)}px, ${py.toFixed(0)}px, 0) scale(1)`;
+      previewEl.classList.add('show');
+    }, { passive: true });
+    workIndex.addEventListener('pointerleave', () => previewEl.classList.remove('show'), { passive: true });
+  }
   const lb = $('#lb'), lbImg = $('#lb-img'), lbCap = $('#lb-cap'), lbN = $('#lb-n'), lbThumbs = $('#lb-thumbs');
   let list = [], at = 0, lastFocus = null, singleMode = false;
   const preloaded = new Set();
@@ -329,8 +404,7 @@
     const dir = target > at ? 1 : -1;
     at = target; showLb(dir);
   });
-  grid.addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-i]'); if (!b) return;
+  const openWorkIndex = (idx, trigger) => {
     const vis = tiles.map((t, k) => (!t.hidden ? k : -1)).filter((k) => k >= 0);
     const items = vis.map((k) => {
       const [slug, , title, , , smW] = works[k];
@@ -341,8 +415,19 @@
         cap: title, alt: title
       };
     });
-    openList(items, vis.indexOf(+b.dataset.i), b);
+    if (previewEl) previewEl.classList.remove('show');
+    openList(items, vis.indexOf(idx), trigger);
+  };
+  grid.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-i]'); if (!b) return;
+    openWorkIndex(+b.dataset.i, b);
   });
+  if (workIndex) {
+    workIndex.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-i]'); if (!b) return;
+      openWorkIndex(+b.dataset.i, b);
+    });
+  }
   $$('.media-btn[data-lb-src]').forEach((b) => {
     b.addEventListener('click', () => {
       const btns = $$('.media-btn[data-lb-src]');
@@ -350,6 +435,28 @@
       openList(items, btns.indexOf(b), b);
     });
   });
+  const procBtns = $$('[data-proc-src]');
+  procBtns.forEach((b) => {
+    b.addEventListener('click', () => {
+      const items = procBtns.map((el) => ({ src: el.dataset.procSrc, fallback: el.dataset.procFallback, thumb: el.dataset.procThumb, cap: el.dataset.procCap, alt: el.dataset.procAlt }));
+      openList(items, procBtns.indexOf(b), b);
+    });
+  });
+  const heroReelMap = [
+    ['hero', 'Shatabdi Samaroh 2026', 'Illuminated ornamental stage with carved golden arches'],
+    ['work-gateway', 'Mahakumbh entrance gateway', 'Aerial view of the Mahakumbh architectural gateway'],
+    ['work-illuminated', 'Illuminated palace facade', 'Temporary palace-style structure illuminated at night'],
+    ['work-mural', 'Sant Haridas Ji reception mural', 'Forest mural of Sant Haridas Ji in a reception space'],
+  ];
+  const openHeroLb = () => {
+    const items = heroReelMap.map(([slug, cap, alt]) => ({
+      src: `assets/img/${slug}.avif`, fallback: `assets/img/${slug}.webp`, thumb: `assets/img/${slug}-sm.webp`, cap, alt
+    }));
+    openList(items, cur, viewport);
+  };
+  let reelDragged = false;
+  viewport.addEventListener('click', () => { if (!reelDragged) openHeroLb(); reelDragged = false; });
+  viewport.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openHeroLb(); } });
   $('.lb-x').addEventListener('click', closeLb);
   $('.lb-prev').addEventListener('click', () => stepLb(-1));
   $('.lb-next').addEventListener('click', () => stepLb(1));
@@ -373,8 +480,34 @@
     lbImg.style.transition = ''; lbImg.style.transform = '';
     if (Math.abs(moved) > 46) stepLb(moved < 0 ? 1 : -1);
   });
+  const engraves = $$('[data-engrave]');
+  if (engraves.length) {
+    const engraveIO = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        if (!e.isIntersecting) return;
+        e.target.classList.add('engrave-on');
+        engraveIO.unobserve(e.target);
+      });
+    }, { rootMargin: '480px 0px' });
+    engraves.forEach((el) => engraveIO.observe(el));
+  }
+  const footEngrave = $('.foot-engrave'), footLit = $('.foot-engrave-lit');
+  if (footEngrave && footLit && finePointer) {
+    const footEl = $('.foot');
+    footEl.addEventListener('pointermove', (e) => {
+      const r = footEngrave.getBoundingClientRect();
+      const px = clamp((e.clientX - r.left) / Math.max(1, r.width)) * 100;
+      const py = clamp((e.clientY - r.top) / Math.max(1, r.height)) * 100;
+      footLit.style.setProperty('--ex', `${px.toFixed(1)}%`);
+      footLit.style.setProperty('--ey', `${py.toFixed(1)}%`);
+    }, { passive: true });
+    footEl.addEventListener('pointerleave', () => {
+      footLit.style.removeProperty('--ex');
+      footLit.style.removeProperty('--ey');
+    }, { passive: true });
+  }
   const contactGlow = $('.contact-glow');
-  if (contactGlow && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+  if (contactGlow && finePointer) {
     contact.addEventListener('pointermove', (e) => {
       const r = contact.getBoundingClientRect();
       contactGlow.style.setProperty('--sx', `${(e.clientX - r.left).toFixed(0)}px`);
