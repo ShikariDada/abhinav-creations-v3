@@ -166,24 +166,25 @@
   }, { once: true });
   schedule();
   const CAT = { stage: 'Stage', architecture: 'Architecture', art: 'Sculpture and art', installation: 'Installation' };
+  const CURATED_COUNT = 9;
   const works = [
     ['work-ceremonial', 'stage', 'Ceremonial stages and ornament', 1344, 528, 680, 'span-4 is-wide'],
     ['work-temple', 'architecture', 'Temple architecture and heritage', 1024, 1024, 540, ''],
     ['work-sculpture-face', 'art', 'Sculptures and relief art', 756, 1344, 480, 'is-tall is-face'],
     ['work-objects', 'installation', 'Artistic installations and design objects', 864, 1152, 480, 'is-tall'],
     ['work-wallart', 'art', 'Contemporary wall art', 864, 1152, 520, 'is-tall'],
-    ['work-stagecraft', 'stage', 'Large-scale stagecraft', 1344, 528, 680, 'span-4 is-wide'],
-    ['work-theme-stage', 'installation', 'Immersive theme environments', 1248, 832, 560, ''],
     ['work-mural', 'art', 'Devotional reception wall mural', 1344, 615, 680, 'span-4 is-wide'],
     ['work-sculpture', 'art', 'Narrative relief panel', 1248, 832, 600, ''],
-    ['work-gateway', 'architecture', 'Mahakumbh entrance gateway', 1344, 528, 680, 'span-3 is-pano'],
-    ['work-campus', 'architecture', 'Mahakumbh campus from above', 1344, 524, 680, 'span-3 is-pano'],
+    ['work-theme-stage', 'installation', 'Immersive theme environments', 1248, 832, 560, ''],
+    ['work-stagecraft', 'stage', 'Large-scale stagecraft', 1344, 528, 680, 'span-4 is-wide'],
     ['metal-totems', 'installation', 'Lit outdoor metal pillars', 864, 1152, 480, 'is-tall'],
     ['metal-leaf', 'installation', 'Weathered steel leaf sculpture', 864, 1152, 480, 'is-tall'],
-    ['metal-wall', 'installation', 'Backlit weathered steel wall', 1024, 1024, 480, 'is-tall'],
+    ['metal-wall', 'installation', 'Backlit weathered steel wall', 1024, 1024, 480, 'is-tall is-m-wide'],
     ['work-devotional', 'stage', 'Devotional stage under canopy', 1344, 524, 680, 'span-3 is-pano'],
     ['work-illuminated', 'architecture', 'Illuminated architecture', 1344, 528, 680, 'span-3 is-pano'],
     ['work-thematic', 'stage', 'Thematic sets and backdrops', 1344, 528, 680, 'span-3 is-pano'],
+    ['work-gateway', 'architecture', 'Mahakumbh entrance gateway', 1344, 528, 680, 'span-3 is-pano'],
+    ['work-campus', 'architecture', 'Mahakumbh campus from above', 1344, 524, 680, 'span-3 is-pano'],
     ['work-cultural', 'architecture', 'Mahelav Mandir Rajat Jayanti gateway', 1344, 528, 680, 'span-3 is-pano'],
     ['work-theme', 'installation', 'Theme sculptures', 1344, 467, 680, 'span-6 is-finale'],
   ];
@@ -195,7 +196,7 @@
     const sizes = smW ? (cls.includes('span-6') ? 'sizes="(max-width: 1024px) 94vw, 94vw"' : cls.includes('span-4') ? 'sizes="(max-width: 1024px) 94vw, 63vw"' : cls.includes('span-3') ? 'sizes="(max-width: 1024px) 94vw, 47vw"' : 'sizes="(max-width: 860px) 46vw, 31vw"') : '';
     const mob = smW && isWide ? `<source media="(max-width: 860px)" srcset="assets/img/${src}-sm.avif" type="image/avif"><source media="(max-width: 860px)" srcset="assets/img/${src}-sm.webp" type="image/webp">` : '';
     return `
-    <figure class="tile focus-item ${cls}" data-cat="${cat}">
+    <figure class="tile focus-item ${cls}" data-cat="${cat}"${i >= CURATED_COUNT ? ' hidden' : ''}>
       <button type="button" data-i="${i}" aria-label="Open ${title}">
         <div class="ph"><picture>${mob}<source srcset="${aSet}" ${sizes} type="image/avif"><source srcset="${wSet}" ${sizes} type="image/webp"><img src="assets/img/${src}.jpg" alt="${title}" width="${w}" height="${h}" loading="lazy" decoding="async"></picture></div>
       </button>
@@ -232,7 +233,7 @@
       navLinks.forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id));
     });
   }, { rootMargin: '-40% 0px -55% 0px' });
-  ['about', 'services', 'kumbh', 'work', 'process', 'contact'].forEach((id) => { const el = document.getElementById(id); if (el) navIO.observe(el); });
+  ['about', 'kumbh', 'work', 'process', 'contact'].forEach((id) => { const el = document.getElementById(id); if (el) navIO.observe(el); });
   new IntersectionObserver(([e]) => { contactVisible = e.isIntersecting; onScroll(); }, { threshold: 0.12 }).observe(contact);
   const menuBtn = $('.menu-btn'), drawer = $('#drawer');
   let drawerTimer = 0;
@@ -255,14 +256,26 @@
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !drawer.hidden) setMenu(false); });
   const filterBar = $('#filters'), fbtns = $$('button', filterBar);
   const viewToggle = $('#view-toggle'), vbtns = viewToggle ? $$('button', viewToggle) : [];
-  let currentView = 'grid';
+  const workMore = $('#work-more'), workCount = $('#work-count'), workExpand = $('#work-expand');
+  let currentFilter = 'all', currentView = 'grid', expanded = false;
   const moveLine = (btn) => {
     if (!btn) return;
     filterBar.style.setProperty('--fx', btn.offsetLeft + 'px');
     filterBar.style.setProperty('--fw', String(Math.max(1, btn.offsetWidth)));
   };
+  const syncMoreBar = () => {
+    if (!workMore) return;
+    const showBar = currentView === 'grid' && currentFilter === 'all';
+    workMore.hidden = !showBar;
+    if (workCount) workCount.textContent = expanded ? `Showing all ${works.length} works` : `Showing ${CURATED_COUNT} of ${works.length} works`;
+    if (workExpand) {
+      workExpand.setAttribute('aria-expanded', String(expanded));
+      workExpand.textContent = expanded ? `Show ${CURATED_COUNT} highlights` : `View all ${works.length} works`;
+    }
+  };
   let filterTimer = 0, viewTimer = 0;
   function applyFilter(f) {
+    currentFilter = f;
     let active = fbtns[0];
     fbtns.forEach((b) => {
       const on = b.dataset.f === f;
@@ -276,8 +289,8 @@
     const updateTiles = () => {
       grid.classList.toggle('is-filtered', f !== 'all');
       grid.dataset.f = f;
-      tiles.forEach((t) => {
-        t.hidden = !(f === 'all' || t.dataset.cat === f);
+      tiles.forEach((t, i) => {
+        t.hidden = f === 'all' ? (!expanded && i >= CURATED_COUNT) : t.dataset.cat !== f;
       });
       let n = 0;
       idxRows.forEach((r) => {
@@ -289,6 +302,7 @@
           if (numEl) numEl.textContent = String(n).padStart(2, '0');
         }
       });
+      syncMoreBar();
     };
     const host = currentView === 'index' && workIndex ? workIndex : grid;
     clearTimeout(filterTimer);
@@ -296,12 +310,21 @@
     host.classList.add('switching');
     filterTimer = setTimeout(() => { updateTiles(); host.classList.remove('switching'); }, 140);
   }
+  if (workExpand) {
+    workExpand.addEventListener('click', () => {
+      expanded = !expanded;
+      tiles.forEach((t, i) => { t.hidden = !expanded && i >= CURATED_COUNT; });
+      syncMoreBar();
+      if (!expanded) $('#work').scrollIntoView({ behavior: isReduced() ? 'auto' : 'smooth', block: 'start' });
+    });
+  }
   const setView = (v) => {
     if (!workIndex || v === currentView) return;
     currentView = v;
     vbtns.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.v === v)));
     viewToggle.style.setProperty('--vx', v === 'index' ? '100%' : '0%');
     if (previewEl) previewEl.classList.remove('show');
+    syncMoreBar();
     clearTimeout(viewTimer);
     const showEl = v === 'index' ? workIndex : grid;
     const hideEl = v === 'index' ? grid : workIndex;
@@ -321,7 +344,8 @@
   };
   fbtns.forEach((b) => b.addEventListener('click', () => applyFilter(b.dataset.f)));
   vbtns.forEach((b) => b.addEventListener('click', () => setView(b.dataset.v)));
-  $$('.svc[data-filter]').forEach((a) => a.addEventListener('click', () => applyFilter(a.dataset.filter)));
+  $$('.svc-row[data-filter]').forEach((a) => a.addEventListener('click', () => applyFilter(a.dataset.filter)));
+  syncMoreBar();
   requestAnimationFrame(() => moveLine($('button[aria-selected="true"]', filterBar)));
   const finePointer = matchMedia('(hover: hover) and (pointer: fine)').matches;
   if (workIndex && previewEl && finePointer) {
@@ -405,7 +429,7 @@
     at = target; showLb(dir);
   });
   const openWorkIndex = (idx, trigger) => {
-    const vis = tiles.map((t, k) => (!t.hidden ? k : -1)).filter((k) => k >= 0);
+    const vis = (currentView === 'index' ? idxRows : tiles).map((el, k) => (!el.hidden ? k : -1)).filter((k) => k >= 0);
     const items = vis.map((k) => {
       const [slug, , title, , , smW] = works[k];
       return {
@@ -436,12 +460,21 @@
     });
   });
   const procBtns = $$('[data-proc-src]');
-  procBtns.forEach((b) => {
-    b.addEventListener('click', () => {
-      const items = procBtns.map((el) => ({ src: el.dataset.procSrc, fallback: el.dataset.procFallback, thumb: el.dataset.procThumb, cap: el.dataset.procCap, alt: el.dataset.procAlt }));
-      openList(items, procBtns.indexOf(b), b);
+  const openProcLb = (idx, trigger) => {
+    const items = procBtns.map((el) => ({ src: el.dataset.procSrc, fallback: el.dataset.procFallback, thumb: el.dataset.procThumb, cap: el.dataset.procCap, alt: el.dataset.procAlt }));
+    openList(items, idx, trigger);
+  };
+  procBtns.forEach((b) => b.addEventListener('click', () => openProcLb(procBtns.indexOf(b), b)));
+  const stripToggle = $('#strip-toggle'), stripWrap = $('#site-strip-wrap'), stripLbBtn = $('#strip-lb-btn');
+  if (stripToggle && stripWrap) {
+    stripToggle.addEventListener('click', () => {
+      const open = stripWrap.hidden;
+      stripWrap.hidden = !open;
+      stripToggle.setAttribute('aria-expanded', String(open));
+      stripToggle.textContent = open ? 'Hide on-site build photos' : 'Show on-site build photos (4)';
     });
-  });
+  }
+  if (stripLbBtn) stripLbBtn.addEventListener('click', () => openProcLb(0, stripLbBtn));
   const heroReelMap = [
     ['hero', 'Shatabdi Samaroh 2026', 'Illuminated ornamental stage with carved golden arches'],
     ['work-gateway', 'Mahakumbh entrance gateway', 'Aerial view of the Mahakumbh architectural gateway'],
